@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 07, 2026 at 03:47 AM
+-- Generation Time: Dec 07, 2026 at 05:16 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -29,13 +29,7 @@ SET time_zone = "+00:00";
 
 CREATE TABLE `permohonan` (
   `id` int(11) NOT NULL,
-  `nama` varchar(150) NOT NULL,
-  `no_ic` varchar(20) NOT NULL,
-  `umur` int(11) NOT NULL,
-  `jantina` varchar(20) NOT NULL,
-  `no_tel` varchar(20) NOT NULL,
-  `emel` varchar(100) NOT NULL,
-  `alamat` text NOT NULL,
+  `nama_kelab` varchar(150) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
