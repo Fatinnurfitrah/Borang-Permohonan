@@ -6,10 +6,10 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// Tab aktif: 'session', 'cookie', atau 'mysql'
-$tab = $_GET['tab'] ?? 'session';
-if (!in_array($tab, ['session', 'cookie', 'mysql'])) {
-    $tab = 'session';
+// 'home' = Halaman Utama, 'session' / 'cookie' / 'mysql' = halaman destinasi
+$page = $_GET['page'] ?? 'home';
+if (!in_array($page, ['home', 'session', 'cookie', 'mysql'])) {
+    $page = 'home';
 }
 
 // Ambil data Session
@@ -31,42 +31,43 @@ if ($result) {
     }
 }
 
-// Tentukan data mana yang dipaparkan di borang mengikut tab yang dibuka
+// Tentukan data untuk diisi dalam borang bila berada di page Session, Cookies atau MySQL
 $current_data = null;
-if ($tab === 'session') {
+if ($page === 'session') {
     $current_data = $session_data;
-} elseif ($tab === 'cookie') {
+} elseif ($page === 'cookie') {
     $current_data = $cookie_data;
-} elseif ($tab === 'mysql') {
+} elseif ($page === 'mysql') {
     $current_data = $latest_mysql;
 }
 
-// Jika ada input lama selepas validasi gagal, utamakan input lama
 $errors = $_SESSION['errors'] ?? [];
 $old = $_SESSION['old'] ?? [];
 unset($_SESSION['errors'], $_SESSION['old']);
 
-$form_val = !empty($old) ? $old : ($current_data ?? []);
+// Di halaman utama ('home'), borang kosong untuk isi baru (kecuali bila ada error validasi)
+// Di halaman Session/Cookies/MySQL, borang terisi dengan data semasa supaya boleh terus edit
+$form_val = !empty($old) ? $old : ($page === 'home' ? [] : ($current_data ?? []));
 
 $success_msg = $_SESSION['success'] ?? '';
 unset($_SESSION['success']);
 
-$tab_meta = [
+$page_meta = [
     'session' => [
         'title' => 'Session',
-        'desc'  => 'Bila tutup browser dan buka semula, data hilang',
+        'desc'  => 'data hilang selepas tutup browser',
         'badge' => 'text-bg-primary',
         'btn'   => 'btn-primary'
     ],
     'cookie' => [
         'title' => 'Cookies',
-        'desc'  => 'Data ada ikut berapa lama kita set (1 minit)',
+        'desc'  => 'data hilang selepas tamat tempoh (1 minit)',
         'badge' => 'text-bg-warning',
         'btn'   => 'btn-warning'
     ],
     'mysql' => [
         'title' => 'MySQL',
-        'desc'  => 'Sentiasa ada (data kekal dalam database)',
+        'desc'  => 'data kekal',
         'badge' => 'text-bg-success',
         'btn'   => 'btn-success'
     ]
@@ -77,7 +78,7 @@ $tab_meta = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Borang Permohonan - <?= $tab_meta[$tab]['title'] ?></title>
+    <title>Borang Permohonan Keahlian Kelab dan Persatuan</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
@@ -86,26 +87,37 @@ $tab_meta = [
         <div class="row justify-content-center">
             <div class="col-12 col-md-9 col-lg-7">
 
-                <!-- 3 Butang Navigasi di Atas Kanan -->
-                <div class="d-flex justify-content-end gap-2 mb-3">
-                    <a href="index.php?tab=session" class="btn btn-sm <?= $tab === 'session' ? 'btn-primary fw-bold' : 'btn-outline-primary' ?>">
-                        [ Session ]
-                    </a>
-                    <a href="index.php?tab=cookie" class="btn btn-sm <?= $tab === 'cookie' ? 'btn-warning fw-bold' : 'btn-outline-warning' ?>">
-                        [ Cookies ]
-                    </a>
-                    <a href="index.php?tab=mysql" class="btn btn-sm <?= $tab === 'mysql' ? 'btn-success fw-bold' : 'btn-outline-success' ?>">
-                        [ MySQL ]
-                    </a>
+                <!-- Bar Navigasi Atas Kanan: [ Halaman Utama ] [ Session ] [ Cookies ] [ MySQL ] -->
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <?php if ($page !== 'home'): ?>
+                            <a href="index.php?page=home" class="btn btn-sm btn-outline-dark">
+                                &larr; Halaman Utama
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="index.php?page=session" class="btn btn-sm <?= $page === 'session' ? 'btn-primary fw-bold' : 'btn-outline-primary' ?>">
+                            [ Session ]
+                        </a>
+                        <a href="index.php?page=cookie" class="btn btn-sm <?= $page === 'cookie' ? 'btn-warning fw-bold' : 'btn-outline-warning' ?>">
+                            [ Cookies ]
+                        </a>
+                        <a href="index.php?page=mysql" class="btn btn-sm <?= $page === 'mysql' ? 'btn-success fw-bold' : 'btn-outline-success' ?>">
+                            [ MySQL ]
+                        </a>
+                    </div>
                 </div>
 
-                <!-- Kad Borang (Sentiasa ada di setiap page Session, Cookies & MySQL supaya boleh terus isi/edit) -->
+                <!-- Kad Borang Utama (Ada di Halaman Utama & Juga di Page Session, Cookies, MySQL) -->
                 <div class="card shadow-sm mb-4">
                     <div class="card-body p-4">
-                        <div class="text-center mb-3">
-                            <span class="badge <?= $tab_meta[$tab]['badge'] ?> mb-2">
-                                Page <?= $tab_meta[$tab]['title'] ?> — <?= $tab_meta[$tab]['desc'] ?>
-                            </span>
+                        <div class="text-center mb-4">
+                            <?php if ($page !== 'home'): ?>
+                                <span class="badge <?= $page_meta[$page]['badge'] ?> mb-2">
+                                    Halaman <?= $page_meta[$page]['title'] ?> (<?= $page_meta[$page]['desc'] ?>)
+                                </span>
+                            <?php endif; ?>
                             <h2 class="card-title mb-0">Borang Permohonan Keahlian Kelab dan Persatuan</h2>
                         </div>
 
@@ -115,15 +127,16 @@ $tab_meta = [
                             </div>
                         <?php endif; ?>
 
-                        <?php if ($current_data === null && empty($old)): ?>
+                        <?php if ($page !== 'home' && $current_data === null && empty($old)): ?>
                             <div class="alert alert-secondary py-2 small" role="alert">
-                                Tiada data dalam <strong><?= $tab_meta[$tab]['title'] ?></strong> buat masa ini. Sila isi borang di bawah.
+                                Tiada data dalam <strong><?= $page_meta[$page]['title'] ?></strong> buat masa ini. Sila isi atau kemas kini borang di bawah.
                             </div>
                         <?php endif; ?>
 
                         <form action="proses.php" method="POST" novalidate>
-                            <input type="hidden" name="active_tab" value="<?= htmlspecialchars($tab) ?>">
+                            <input type="hidden" name="current_page" value="<?= htmlspecialchars($page) ?>">
 
+                            <!-- Nama Penuh -->
                             <div class="mb-3">
                                 <label for="nama" class="form-label fw-semibold">Nama Penuh*</label>
                                 <input type="text" id="nama" name="nama" value="<?= htmlspecialchars($form_val['nama'] ?? '') ?>" class="form-control <?= isset($errors['nama']) ? 'is-invalid' : '' ?>">
@@ -132,6 +145,7 @@ $tab_meta = [
                                 <?php endif; ?>
                             </div>
 
+                            <!-- No. IC & Umur -->
                             <div class="row g-3 mb-3">
                                 <div class="col-md-8">
                                     <label for="no_ic" class="form-label fw-semibold">No. Kad Pengenalan (IC)*</label>
@@ -149,6 +163,7 @@ $tab_meta = [
                                 </div>
                             </div>
 
+                            <!-- Jantina -->
                             <div class="mb-3">
                                 <label class="form-label fw-semibold d-block">Jantina*</label>
                                 <div class="form-check form-check-inline">
@@ -164,6 +179,7 @@ $tab_meta = [
                                 <?php endif; ?>
                             </div>
 
+                            <!-- No. Telefon & E-mel -->
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
                                     <label for="no_tel" class="form-label fw-semibold">No. Telefon*</label>
@@ -181,7 +197,8 @@ $tab_meta = [
                                 </div>
                             </div>
 
-                            <div class="mb-4">
+                            <!-- Alamat -->
+                            <div class="mb-3">
                                 <label for="alamat" class="form-label fw-semibold">Alamat Rumah*</label>
                                 <textarea id="alamat" name="alamat" rows="2" class="form-control <?= isset($errors['alamat']) ? 'is-invalid' : '' ?>"><?= htmlspecialchars($form_val['alamat'] ?? '') ?></textarea>
                                 <?php if (isset($errors['alamat'])): ?>
@@ -189,18 +206,45 @@ $tab_meta = [
                                 <?php endif; ?>
                             </div>
 
+                            <!-- Dropdown Pilihan Halaman Destinasi (Muncul di Halaman Utama) -->
+                            <?php if ($page === 'home'): ?>
+                                <div class="mb-4">
+                                    <label for="redirect_to" class="form-label fw-semibold">Pergi ke Halaman selepas Hantar*</label>
+                                    <select id="redirect_to" name="redirect_to" class="form-select">
+                                        <option value="session">Session (data hilang selepas tutup browser)</option>
+                                        <option value="cookie">Cookies (data hilang selepas tamat tempoh)</option>
+                                        <option value="mysql">MySQL (data kekal)</option>
+                                    </select>
+                                    <div class="form-text">Data yang sama akan disimpan ke Session, Cookies &amp; MySQL secara serentak.</div>
+                                </div>
+                            <?php else: ?>
+                                <input type="hidden" name="redirect_to" value="<?= htmlspecialchars($page) ?>">
+                            <?php endif; ?>
+
                             <div class="d-grid">
-                                <button type="submit" class="btn btn-dark">Hantar & Simpan ke Semua</button>
+                                <button type="submit" class="btn <?= $page === 'home' ? 'btn-dark' : $page_meta[$page]['btn'] ?>">
+                                    <?= $page === 'home' ? 'Hantar' : 'Simpan & Kemas Kini Semua' ?>
+                                </button>
                             </div>
                         </form>
+
+                        <!-- Nota Ringkas di Halaman Utama -->
+                        <?php if ($page === 'home'): ?>
+                            <hr class="my-4">
+                            <ul class="list-unstyled small text-muted mb-0">
+                                <li><strong>Session:</strong> data hilang selepas tutup browser</li>
+                                <li><strong>Cookies:</strong> data hilang selepas tamat tempoh (1 minit)</li>
+                                <li><strong>MySQL:</strong> data kekal</li>
+                            </ul>
+                        <?php endif; ?>
                     </div>
                 </div>
 
-                <!-- Jadual Semua Rekod (Khusus bila berada di page MySQL) -->
-                <?php if ($tab === 'mysql' && count($mysql_records) > 0): ?>
+                <!-- Jadual Rekod Kekal (Khusus di Halaman MySQL) -->
+                <?php if ($page === 'mysql' && count($mysql_records) > 0): ?>
                     <div class="card shadow-sm">
                         <div class="card-header bg-success text-white fw-semibold">
-                            Semua Rekod Tersimpan dalam MySQL (Kekal)
+                            Semua Rekod Tersimpan dalam MySQL (Data Kekal)
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">
