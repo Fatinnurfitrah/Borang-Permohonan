@@ -7,29 +7,48 @@ if ($conn->connect_error) {
 }
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $data = trim($_POST['input_data']);
-    $storage = $_POST['storage_type'] ?? 'all';
+    $tab = $_POST['active_tab'] ?? 'session';
+    if (!in_array($tab, ['session', 'cookie', 'mysql'])) {
+        $tab = 'session';
+    }
 
-    if (empty($data)) {
-        $_SESSION['error'] = "error message";
-        header("Location: index.php");
+    $action = $_POST['action'] ?? 'save';
+
+    // 1. Jika butang "Padam" ditekan
+    if ($action === 'clear') {
+        if ($tab === 'session') {
+            unset($_SESSION['saved_data']);
+        } elseif ($tab === 'cookie') {
+            setcookie("saved_data", "", time() - 3600, "/");
+        } elseif ($tab === 'mysql') {
+            $conn->query("TRUNCATE TABLE permohonan");
+        }
+        header("Location: index.php?tab=" . urlencode($tab));
         exit();
     }
 
-    if ($storage === 'session' || $storage === 'all') {
+    // 2. Jika butang "Hantar" ditekan
+    $data = trim($_POST['input_data'] ?? '');
+
+    if (empty($data)) {
+        $_SESSION['error'] = "error message";
+        header("Location: index.php?tab=" . urlencode($tab));
+        exit();
+    }
+
+    if ($tab === 'session') {
         $_SESSION['saved_data'] = $data;
-    }
-
-    if ($storage === 'cookie' || $storage === 'all') {
+    } elseif ($tab === 'cookie') {
         setcookie("saved_data", $data, time() + 60, "/");
-    }
-
-    if ($storage === 'mysql' || $storage === 'all') {
+    } elseif ($tab === 'mysql') {
         $stmt = $conn->prepare("INSERT INTO permohonan (input_data) VALUES (?)");
         $stmt->bind_param("s", $data);
         $stmt->execute();
         $stmt->close();
     }
+
+    header("Location: index.php?tab=" . urlencode($tab));
+    exit();
 }
 
 header("Location: index.php");
