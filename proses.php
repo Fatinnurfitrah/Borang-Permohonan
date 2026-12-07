@@ -7,23 +7,11 @@ if ($conn->connect_error) {
 }
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $action = $_POST['action'] ?? 'save';
-
-    // Padam data mengikut tab yang ditekan
-    if ($action === 'clear') {
-        $target = $_POST['target'] ?? 'session';
-        if ($target === 'session') {
-            unset($_SESSION['saved_permohonan']);
-        } elseif ($target === 'cookie') {
-            setcookie("saved_permohonan", "", time() - 3600, "/");
-        } elseif ($target === 'mysql') {
-            $conn->query("TRUNCATE TABLE permohonan");
-        }
-        header("Location: index.php?view=" . urlencode($target));
-        exit();
+    $tab     = $_POST['active_tab'] ?? 'session';
+    if (!in_array($tab, ['session', 'cookie', 'mysql'])) {
+        $tab = 'session';
     }
 
-    // Ambil semua input dari borang
     $nama    = trim($_POST['nama'] ?? '');
     $no_ic   = trim($_POST['no_ic'] ?? '');
     $umur    = trim($_POST['umur'] ?? '');
@@ -31,9 +19,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $no_tel  = trim($_POST['no_tel'] ?? '');
     $emel    = trim($_POST['emel'] ?? '');
     $alamat  = trim($_POST['alamat'] ?? '');
-    $storage = $_POST['storage_type'] ?? 'all';
 
-    // Validasi setiap medan
     $errors = [];
     if (empty($nama))    $errors['nama']    = "error message: Sila masukkan nama penuh";
     if (empty($no_ic))   $errors['no_ic']   = "error message: Sila masukkan No. IC";
@@ -46,7 +32,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (!empty($errors)) {
         $_SESSION['errors'] = $errors;
         $_SESSION['old'] = $_POST;
-        header("Location: index.php");
+        header("Location: index.php?tab=" . urlencode($tab));
         exit();
     }
 
@@ -60,27 +46,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         'alamat'  => $alamat
     ];
 
-    // 1. Simpan ke Session
-    if ($storage === 'session' || $storage === 'all') {
-        $_SESSION['saved_permohonan'] = $record;
-    }
+    // 1. Simpan/Edit data yang sama ke Session
+    $_SESSION['saved_permohonan'] = $record;
 
-    // 2. Simpan ke Cookies (tamat tempoh 1 minit)
-    if ($storage === 'cookie' || $storage === 'all') {
-        setcookie("saved_permohonan", json_encode($record), time() + 60, "/");
-    }
+    // 2. Simpan/Edit data yang sama ke Cookies (tamat tempoh 1 minit)
+    setcookie("saved_permohonan", json_encode($record), time() + 60, "/");
 
-    // 3. Simpan ke MySQL
-    if ($storage === 'mysql' || $storage === 'all') {
-        $stmt = $conn->prepare("INSERT INTO permohonan (nama, no_ic, umur, jantina, no_tel, emel, alamat) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $umur_int = (int)$umur;
-        $stmt->bind_param("ssissss", $nama, $no_ic, $umur_int, $jantina, $no_tel, $emel, $alamat);
-        $stmt->execute();
-        $stmt->close();
-    }
+    // 3. Simpan data yang sama ke MySQL
+    $stmt = $conn->prepare("INSERT INTO permohonan (nama, no_ic, umur, jantina, no_tel, emel, alamat) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $umur_int = (int)$umur;
+    $stmt->bind_param("ssissss", $nama, $no_ic, $umur_int, $jantina, $no_tel, $emel, $alamat);
+    $stmt->execute();
+    $stmt->close();
 
-    $_SESSION['success'] = "Permohonan berjaya dihantar dan disimpan!";
-    header("Location: index.php");
+    $_SESSION['success'] = "Data berjaya dikemas kini ke Session, Cookies & MySQL!";
+    header("Location: index.php?tab=" . urlencode($tab));
     exit();
 }
 
