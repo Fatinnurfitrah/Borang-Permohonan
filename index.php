@@ -106,7 +106,7 @@ $tab_meta = [
                             <span class="badge <?= $tab_meta[$tab]['badge'] ?> mb-2">
                                 Page <?= $tab_meta[$tab]['title'] ?> — <?= $tab_meta[$tab]['desc'] ?>
                             </span>
-                            <h2 class="card-title mb-0">Borang Permohonan</h2>
+                            <h2 class="card-title mb-0">Borang Permohonan Keahlian Kelab dan Persatuan</h2>
                         </div>
 
                         <?php if (!empty($success_msg)): ?>
