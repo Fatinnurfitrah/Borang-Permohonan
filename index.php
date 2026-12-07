@@ -44,7 +44,7 @@ unset($_SESSION['error']);
 
                         <form action="proses.php" method="POST" novalidate>
                             <div class="mb-3">
-                                <label for="input_data" class="form-label fw-semibold">Label*</label>
+                                <label for="input_data" class="form-label fw-semibold">Label</label>
                                 <input type="text" id="input_data" name="input_data" class="form-control <?= $has_error ? 'is-invalid' : '' ?>">
                                 <?php if ($has_error): ?>
                                     <div class="invalid-feedback">
