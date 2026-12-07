@@ -8,66 +8,37 @@ if ($conn->connect_error) {
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $current_page = $_POST['current_page'] ?? 'home';
-    $redirect_to  = $_POST['redirect_to'] ?? 'session';
+    $target_page  = $_POST['target_page'] ?? 'session';
 
     if (!in_array($current_page, ['home', 'session', 'cookie', 'mysql'])) {
         $current_page = 'home';
     }
-    if (!in_array($redirect_to, ['session', 'cookie', 'mysql'])) {
-        $redirect_to = 'session';
+    if (!in_array($target_page, ['session', 'cookie', 'mysql'])) {
+        $target_page = 'session';
     }
 
-    $nama    = trim($_POST['nama'] ?? '');
-    $no_ic   = trim($_POST['no_ic'] ?? '');
-    $umur    = trim($_POST['umur'] ?? '');
-    $jantina = trim($_POST['jantina'] ?? '');
-    $no_tel  = trim($_POST['no_tel'] ?? '');
-    $emel    = trim($_POST['emel'] ?? '');
-    $alamat  = trim($_POST['alamat'] ?? '');
+    $nama_kelab = trim($_POST['nama_kelab'] ?? '');
 
-    // Validasi input
-    $errors = [];
-    if (empty($nama))    $errors['nama']    = "error message";
-    if (empty($no_ic))   $errors['no_ic']   = "error message";
-    if (empty($umur) || !is_numeric($umur)) $errors['umur'] = "error message";
-    if (empty($jantina)) $errors['jantina'] = "error message";
-    if (empty($no_tel))  $errors['no_tel']  = "error message";
-    if (empty($emel))    $errors['emel']    = "error message";
-    if (empty($alamat))  $errors['alamat']  = "error message";
-
-    if (!empty($errors)) {
-        $_SESSION['errors'] = $errors;
-        $_SESSION['old'] = $_POST;
+    if (empty($nama_kelab)) {
+        $_SESSION['error'] = "error message";
         header("Location: index.php?page=" . urlencode($current_page));
         exit();
     }
 
-    $record = [
-        'nama'    => $nama,
-        'no_ic'   => $no_ic,
-        'umur'    => (int)$umur,
-        'jantina' => $jantina,
-        'no_tel'  => $no_tel,
-        'emel'    => $emel,
-        'alamat'  => $alamat
-    ];
+    // 1. Simpan ke Session (hilang selepas tutup browser)
+    $_SESSION['saved_kelab'] = $nama_kelab;
 
-    // 1. Simpan data yang sama ke Session
-    $_SESSION['saved_permohonan'] = $record;
+    // 2. Simpan ke Cookies (hilang selepas 1 minit)
+    setcookie("saved_kelab", $nama_kelab, time() + 60, "/");
 
-    // 2. Simpan data yang sama ke Cookies (tamat tempoh 1 minit)
-    setcookie("saved_permohonan", json_encode($record), time() + 60, "/");
-
-    // 3. Simpan data yang sama ke MySQL
-    $stmt = $conn->prepare("INSERT INTO permohonan (nama, no_ic, umur, jantina, no_tel, emel, alamat) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    $umur_int = (int)$umur;
-    $stmt->bind_param("ssissss", $nama, $no_ic, $umur_int, $jantina, $no_tel, $emel, $alamat);
+    // 3. Simpan ke MySQL (kekal)
+    $stmt = $conn->prepare("INSERT INTO permohonan (nama_kelab) VALUES (?)");
+    $stmt->bind_param("s", $nama_kelab);
     $stmt->execute();
     $stmt->close();
 
-    $_SESSION['success'] = "Data berjaya disimpan ke Session, Cookies & MySQL!";
-    // Terus bawa pengguna ke halaman tempat yang dipilih
-    header("Location: index.php?page=" . urlencode($redirect_to));
+    // Bawa pengguna terus ke halaman yang dipilih
+    header("Location: index.php?page=" . urlencode($target_page));
     exit();
 }
 
