@@ -7,60 +7,11 @@ if ($conn->connect_error) {
 }
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $form_type   = $_POST['form_type'] ?? 'home';
-    $target_page = $_POST['target_page'] ?? 'session';
-
-    if (!in_array($target_page, ['session', 'cookie', 'mysql'])) {
-        $target_page = 'session';
+    $active_source = $_POST['active_source'] ?? 'session';
+    if (!in_array($active_source, ['session', 'cookie', 'mysql'])) {
+        $active_source = 'session';
     }
 
-    // 1. Jika Hantar dari Halaman Utama (1 label: nama_kelab)
-    if ($form_type === 'home') {
-        $nama_kelab = trim($_POST['nama_kelab'] ?? '');
-
-        if (empty($nama_kelab)) {
-            $_SESSION['errors'] = ['nama_kelab' => 'error message'];
-            header("Location: index.php");
-            exit();
-        }
-
-        // Kekalkan butiran peribadi sedia ada (jika ada) dan kemas kini nama_kelab
-        $existing = $_SESSION['saved_permohonan'] ?? [
-            'nama'    => '',
-            'no_ic'   => '',
-            'umur'    => '',
-            'jantina' => '',
-            'no_tel'  => '',
-            'emel'    => '',
-            'alamat'  => ''
-        ];
-        $existing['nama_kelab'] = $nama_kelab;
-
-        // Simpan ke Session, Cookies & MySQL secara serentak
-        $_SESSION['saved_permohonan'] = $existing;
-        setcookie("saved_permohonan", json_encode($existing), time() + 60, "/");
-
-        $stmt = $conn->prepare("INSERT INTO permohonan (nama_kelab, nama, no_ic, umur, jantina, no_tel, emel, alamat) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param(
-            "ssssssss",
-            $existing['nama_kelab'],
-            $existing['nama'],
-            $existing['no_ic'],
-            $existing['umur'],
-            $existing['jantina'],
-            $existing['no_tel'],
-            $existing['emel'],
-            $existing['alamat']
-        );
-        $stmt->execute();
-        $stmt->close();
-
-        // Terus bawa pengguna ke halaman pilihan (Session, Cookies, atau MySQL)
-        header("Location: index.php?page=" . urlencode($target_page));
-        exit();
-    }
-
-    // 2. Jika Simpan / Edit butiran lengkap dari dalam halaman Session, Cookies atau MySQL
     $nama_kelab = trim($_POST['nama_kelab'] ?? '');
     $nama       = trim($_POST['nama'] ?? '');
     $no_ic      = trim($_POST['no_ic'] ?? '');
@@ -71,19 +22,62 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $alamat     = trim($_POST['alamat'] ?? '');
 
     $errors = [];
-    if (empty($nama_kelab)) $errors['nama_kelab'] = "error message";
-    if (empty($nama))       $errors['nama']       = "error message";
-    if (empty($no_ic))      $errors['no_ic']      = "error message";
-    if (empty($umur) || !is_numeric($umur)) $errors['umur'] = "error message";
-    if (empty($jantina))    $errors['jantina']    = "error message";
-    if (empty($no_tel))     $errors['no_tel']     = "error message";
-    if (empty($emel))       $errors['emel']       = "error message";
-    if (empty($alamat))     $errors['alamat']     = "error message";
 
+    // Validasi Nama Kelab / Persatuan
+    if (empty($nama_kelab)) {
+        $errors['nama_kelab'] = "Sila isi nama kelab atau persatuan.";
+    }
+
+    // Validasi Nama Penuh
+    if (empty($nama)) {
+        $errors['nama'] = "Sila isi nama penuh.";
+    }
+
+    // Validasi No. Kad Pengenalan (wajib isi, angka semata-mata, 12 digit)
+    if (empty($no_ic)) {
+        $errors['no_ic'] = "Sila isi nombor kad pengenalan.";
+    } elseif (!ctype_digit($no_ic)) {
+        $errors['no_ic'] = "Nombor kad pengenalan mestilah angka semata-mata.";
+    } elseif (strlen($no_ic) !== 12) {
+        $errors['no_ic'] = "Nombor kad pengenalan mestilah 12 digit.";
+    }
+
+    // Validasi Umur
+    if (empty($umur)) {
+        $errors['umur'] = "Sila isi umur.";
+    } elseif (!ctype_digit($umur)) {
+        $errors['umur'] = "Umur mestilah angka semata-mata.";
+    }
+
+    // Validasi Jantina
+    if (empty($jantina)) {
+        $errors['jantina'] = "Sila pilih jantina.";
+    }
+
+    // Validasi No. Telefon
+    if (empty($no_tel)) {
+        $errors['no_tel'] = "Sila isi nombor telefon.";
+    } elseif (!ctype_digit($no_tel)) {
+        $errors['no_tel'] = "Nombor telefon mestilah angka semata-mata.";
+    }
+
+    // Validasi E-mel
+    if (empty($emel)) {
+        $errors['emel'] = "Sila isi alamat e-mel.";
+    } elseif (!filter_var($emel, FILTER_VALIDATE_EMAIL)) {
+        $errors['emel'] = "E-mel anda tidak lengkap.";
+    }
+
+    // Validasi Alamat
+    if (empty($alamat)) {
+        $errors['alamat'] = "Sila isi alamat rumah.";
+    }
+
+    // Jika ada error, patah balik ke index.php tanpa simpan
     if (!empty($errors)) {
         $_SESSION['errors'] = $errors;
         $_SESSION['old'] = $_POST;
-        header("Location: index.php?page=" . urlencode($target_page));
+        header("Location: index.php?source=" . urlencode($active_source));
         exit();
     }
 
@@ -98,17 +92,27 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         'alamat'     => $alamat
     ];
 
-    // Simpan/kemas kini data yang sama ke ketiga-tiganya serentak
+    // 1. Simpan ke Session
     $_SESSION['saved_permohonan'] = $record;
-    setcookie("saved_permohonan", json_encode($record), time() + 60, "/");
 
-    $stmt = $conn->prepare("INSERT INTO permohonan (nama_kelab, nama, no_ic, umur, jantina, no_tel, emel, alamat) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("ssssssss", $nama_kelab, $nama, $no_ic, $umur, $jantina, $no_tel, $emel, $alamat);
+    // 2. Simpan ke Cookies (tamat tempoh selepas 2 minit = 120 saat)
+    setcookie("saved_permohonan", json_encode($record), time() + 120, "/");
+
+    // 3. Simpan ke MySQL (Hanya 1 data: INSERT kali pertama, UPDATE kali seterusnya)
+    $check = $conn->query("SELECT id FROM permohonan ORDER BY id ASC LIMIT 1");
+    if ($check && $row = $check->fetch_assoc()) {
+        $id = (int) $row['id'];
+        $stmt = $conn->prepare("UPDATE permohonan SET nama_kelab = ?, nama = ?, no_ic = ?, umur = ?, jantina = ?, no_tel = ?, emel = ?, alamat = ? WHERE id = ?");
+        $stmt->bind_param("ssssssssi", $nama_kelab, $nama, $no_ic, $umur, $jantina, $no_tel, $emel, $alamat, $id);
+    } else {
+        $stmt = $conn->prepare("INSERT INTO permohonan (nama_kelab, nama, no_ic, umur, jantina, no_tel, emel, alamat) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("ssssssss", $nama_kelab, $nama, $no_ic, $umur, $jantina, $no_tel, $emel, $alamat);
+    }
     $stmt->execute();
     $stmt->close();
 
-    $_SESSION['success'] = "Semua butiran berjaya disimpan ke Session, Cookies & MySQL!";
-    header("Location: index.php?page=" . urlencode($target_page));
+    // Terus balik ke index.php dan paparkan semula borang bersama data
+    header("Location: index.php?source=" . urlencode($active_source));
     exit();
 }
 
